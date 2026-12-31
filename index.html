@@ -6,6 +6,12 @@
 <title>ฉีกปีเก่า รับปีใหม่ ๒๕๗๐</title>
 <meta property="og:title" content="มีคนส่งปฏิทินปีใหม่ให้คุณ">
 <meta property="og:description" content="ฉีกใบสุดท้ายของปี แล้วรับพรปีใหม่ 2570">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gukt5982.github.io/newyear2570/">
+<meta property="og:image" content="https://gukt5982.github.io/newyear2570/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23fbf3e1'/><rect width='32' height='9' fill='%23c8321e'/><text x='16' y='27' font-size='18' font-weight='bold' text-anchor='middle' fill='%23c8321e'>1</text></svg>">
 <link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Charmonman:wght@700&family=Trirong:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -85,11 +91,18 @@
   .page .stamp { color:#ffd54a; border-color:#ffd54a; }
   button { border-color:#ffd54a; color:#fff; }
   button.solid { background:#ffd54a; color:#3a0a0c; }
+  #countdown { font-family:'Chonburi', serif; font-size:1.05rem; color:#fff; text-align:center; margin-top:-8px; font-variant-numeric:tabular-nums; }
+  .photo { width:150px; height:150px; object-fit:cover; border:6px solid #fff; transform:rotate(-3deg); pointer-events:none; }
+  dialog { max-height:92vh; max-height:92dvh; }
+  #qr { display:block; margin:12px auto 0; width:220px; max-width:100%; image-rendering:pixelated; }
+  #qr[hidden] { display:none; }
 </style>
 </head>
 <body>
 
 <p id="hello">ส่งท้ายปีเก่า ต้อนรับปีใหม่</p>
+
+<p id="countdown"></p>
 
 <main class="calendar">
   <div class="nail"></div>
@@ -103,6 +116,7 @@
   <button id="tear" class="solid">การ์ดถัดไป</button>
   <button id="make">ส่งต่อให้คนที่คุณรัก</button>
   <button id="music" aria-pressed="false">♫ เปิดเพลง</button>
+  <button id="save">บันทึกการ์ดเป็นรูป</button>
 </div>
 
 <dialog id="dlg">
@@ -115,13 +129,16 @@
   <input id="msg" maxlength="140">
   <div class="actions">
     <button id="copy">คัดลอกลิงก์</button>
+    <button id="showqr">QR Code</button>
     <button id="close">ปิด</button>
   </div>
   <p id="result" style="margin-top:10px;font-size:.85rem;word-break:break-all"></p>
+  <img id="qr" alt="QR Code ของลิงก์การ์ด" hidden>
 </dialog>
 
 <canvas id="fx"></canvas>
 
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 <script>
 const q = new URLSearchParams(location.search);
 const to = (q.get('to') || '').slice(0, 40);
@@ -215,7 +232,12 @@ function build(p) {
     head.append(el('month', p.month), el('year', p.year));
     page.append(head, el('big', p.day), el('weekday', p.weekday), el('note', p.note));
   } else {
-    page.append(el('wish-title', p.title), el('wish', p.text), el('stamp', p.stamp), el('sign', p.sign || '✿'));
+    let middle = el('stamp', p.stamp);
+    if (p.last && photoOk) {
+      middle = document.createElement('img');
+      middle.className = 'photo'; middle.src = photo.src; middle.alt = '';
+    }
+    page.append(el('wish-title', p.title), el('wish', p.text), middle, el('sign', p.sign || '✿'));
   }
   return page;
 }
@@ -425,14 +447,28 @@ setInterval(() => { if (!document.hidden) burst(2); }, 1400);
 // สร้างลิงก์ส่วนตัว
 const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
-$('make').onclick = () => { $('result').textContent = ''; dlg.showModal(); };
+$('make').onclick = () => { $('result').textContent = ''; $('qr').hidden = true; dlg.showModal(); };
 $('close').onclick = () => dlg.close();
-$('copy').onclick = async () => {
+function makeLink() {
   const url = new URL(location.href.split(/[?#]/)[0]);
   for (const k of ['to', 'from', 'msg']) {
     const v = $(k).value.trim();
     if (v) url.searchParams.set(k, v);
   }
+  return url;
+}
+$('showqr').onclick = () => {
+  if (!window.qrcode) { $('result').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ ลองรีเฟรชหน้า'; return; }
+  const qr = qrcode(0, 'M');
+  qr.addData(makeLink().href);
+  qr.make();
+  $('qr').src = qr.createDataURL(8, 32);
+  $('qr').hidden = false;
+  $('result').textContent = 'กดค้างหรือคลิกขวาที่รูปเพื่อบันทึก';
+};
+['to', 'from', 'msg'].forEach(k => $(k).oninput = () => { $('qr').hidden = true; $('result').textContent = ''; });
+$('copy').onclick = async () => {
+  const url = makeLink();
   try {
     await navigator.clipboard.writeText(url.href);
     $('result').textContent = 'คัดลอกแล้ว ส่งให้เขาได้เลย';
@@ -440,6 +476,87 @@ $('copy').onclick = async () => {
     $('result').textContent = url.href;
   }
 };
+
+// รูปถ่าย: วางไฟล์ photo.jpg ไว้ข้าง index.html แล้วจะขึ้นในใบสุดท้าย
+const photo = new Image();
+let photoOk = false;
+photo.onload = () => { photoOk = true; if (pages[index].last) render(); };
+photo.src = 'photo.jpg';
+
+// บันทึกการ์ดใบที่เปิดอยู่เป็นรูป
+async function cardImage() {
+  const p = pages[index];
+  const c = document.createElement('canvas'), g = c.getContext('2d');
+  c.width = 1080; c.height = 1350;
+  const sample = 'ก๑Aa';
+  await Promise.all(['100px Chonburi', '700 100px Charmonman', '600 40px Trirong'].map(f => document.fonts.load(f, sample))).catch(() => {});
+  const text = (str, y, font, color) => {
+    g.font = font; g.fillStyle = color;
+    g.fillText(str, 540, y, 860);
+  };
+  const lines = (str, y, step, font, color) => str.split('\n').forEach((l, i) => text(l, y + i * step, font, color));
+  g.fillStyle = '#101a3a'; g.fillRect(0, 0, 1080, 1350);
+  g.fillStyle = '#c4161c'; g.fillRect(70, 70, 940, 1210);
+  g.fillStyle = '#ffd54a'; g.fillRect(70, 70, 940, 110);
+  g.textAlign = 'center';
+  text('๒๕๖๙   ✿   ๒๕๗๐', 145, '52px Chonburi, serif', '#8f0f14');
+  if (p.type === 'date') {
+    text(p.month, 300, '70px Chonburi, serif', '#ffd54a');
+    text(p.year, 370, '40px Trirong, serif', '#fff');
+    text(p.day, 790, '420px Chonburi, serif', '#ffd54a');
+    text(p.weekday, 940, '68px Chonburi, serif', '#fff');
+    lines(p.note, 1070, 75, '600 44px Trirong, serif', '#fff');
+  } else {
+    text(p.title, 340, '700 110px Charmonman, cursive', '#ffd54a');
+    lines(p.text, 480, 90, '600 54px Trirong, serif', '#fff');
+    if (p.last && photoOk) {
+      const side = Math.min(photo.naturalWidth, photo.naturalHeight);
+      g.fillStyle = '#fff'; g.fillRect(345, 745, 390, 390);
+      g.drawImage(photo, (photo.naturalWidth - side) / 2, (photo.naturalHeight - side) / 2, side, side, 360, 760, 360, 360);
+    } else {
+      g.strokeStyle = '#ffd54a'; g.lineWidth = 8;
+      g.beginPath(); g.arc(540, 900, 125, 0, Math.PI * 2); g.stroke();
+      lines(p.stamp, 885, 75, '56px Chonburi, serif', '#ffd54a');
+    }
+    text((to ? 'ถึง ' + to + '  ·  ' : '') + (p.sign || 'สวัสดีปีใหม่ ๒๕๗๐'), 1220, '700 52px Charmonman, cursive', '#fff');
+  }
+  return c;
+}
+$('save').onclick = async () => {
+  const blob = await new Promise(async done => (await cardImage()).toBlob(done, 'image/png'));
+  const file = new File([blob], 'newyear2570.png', { type:'image/png' });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files:[file] })) {
+    try { await navigator.share({ files:[file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file.name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+};
+
+// นับถอยหลังถึงเที่ยงคืนตามเวลาเครื่องของคนเปิด
+const midnight = new Date(2027, 0, 1).getTime();
+let waiting = Date.now() < midnight;
+function countdown() {
+  const left = Math.ceil((midnight - Date.now()) / 1000);
+  if (left > 0) {
+    const two = n => String(n).padStart(2, '0');
+    const days = Math.floor(left / 86400);
+    $('countdown').textContent = 'อีก ' + (days ? days + ' วัน ' : '') +
+      [Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60].map(two).join(':') + ' จะถึงปีใหม่';
+    return;
+  }
+  $('countdown').textContent = '🎉 สวัสดีปีใหม่ ๒๕๗๐ 🎉';
+  if (waiting) { // เพิ่งข้ามเที่ยงคืนขณะเปิดหน้าอยู่
+    waiting = false;
+    if (index === 0) tear();
+    burst(25);
+  }
+}
+countdown();
+setInterval(countdown, 250);
 
 newWishes();
 render();

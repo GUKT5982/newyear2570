@@ -131,12 +131,29 @@
     @keyframes floatIn { from { opacity:0; } }
     .welcome-text .letter { animation:floatIn 1.6s var(--d) both; }
   }
+
+  /* แนบรูป */
+  dialog .filepick { display:block; margin:0; padding:12px; text-align:center; cursor:pointer; border:2px dashed #e2a23a; border-radius:22px; background:#fff; color:#7a3b12; }
+  .filepick:focus-within { box-shadow:0 0 0 4px rgba(226,85,90,.18); }
+  .filepick input { position:absolute; opacity:0; width:1px; height:1px; }
+  #preview { display:block; width:120px; height:120px; margin:10px auto 0; object-fit:cover; border-radius:50%; border:4px solid #ffd54a; }
+  #preview[hidden], #unphoto[hidden] { display:none; }
+  dialog #unphoto { display:block; margin:6px auto 0; border:0; padding:4px 10px; font-size:.85rem; color:#c4161c; text-decoration:underline; }
+  .photonote { margin:6px; font-size:.78rem; text-align:center; opacity:.75; }
+  dialog button:disabled { opacity:.5; cursor:wait; }
+  #welcomephoto { display:block; width:min(230px, 30vh); height:min(230px, 30vh); margin:0 auto 14px; object-fit:cover; border-radius:50%; border:6px solid #ffd54a;
+    box-shadow:0 14px 40px rgba(0,0,0,.45); animation:floatIn 1.8s cubic-bezier(.2,.7,.3,1) both, bob 3s ease-in-out infinite alternate; }
+  #welcomephoto[hidden] { display:none; }
+  .has-photo h1 { font-size:clamp(2.2rem, 9vw, 4rem); }
+  .has-photo .thai { font-size:clamp(2rem, 7vw, 3rem); line-height:1.7; }
+  .has-photo #enter { margin-top:14px; }
 </style>
 </head>
 <body>
 
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hny">
   <div class="welcome-text">
+    <img id="welcomephoto" alt="รูปจากผู้ส่ง" hidden>
     <h1 id="hny" lang="en" aria-label="Happy New Year"></h1>
     <p class="thai" style="--d:2s">สวัสดีปีใหม่</p>
     <p class="years" style="--d:2.7s">2027 · ๒๕๗๐</p>
@@ -183,6 +200,11 @@
       <button data-msg="ขอบคุณที่อยู่ข้างกันมาตลอดปีนะ">ขอบคุณนะ</button>
       <button data-msg="รักและคิดถึงเสมอ ปีนี้มาเจอกันบ่อย ๆ นะ">คิดถึง</button>
     </div>
+    <label for="pic">📷 แนบรูป (ขึ้นหน้าแรกของการ์ด)</label>
+    <label class="filepick"><span id="picname">แตะเพื่อเลือกรูป</span><input id="pic" type="file" accept="image/*"></label>
+    <img id="preview" alt="ตัวอย่างรูป" hidden>
+    <button id="unphoto" hidden>เอารูปออก</button>
+    <p class="photonote">รูปจะอัปโหลดทันทีที่เลือก ใครมีลิงก์ก็เห็นรูปได้</p>
     <div class="sheet-actions">
       <button id="copy">คัดลอกลิงก์</button>
       <button id="showqr">QR Code</button>
@@ -512,6 +534,7 @@ function makeLink() {
     const v = $(k).value.trim();
     if (v) url.searchParams.set(k, v);
   }
+  if (photoId) url.searchParams.set('p', photoId);
   return url;
 }
 $('showqr').onclick = () => {
@@ -547,11 +570,87 @@ $('copy').onclick = async () => {
   }
 };
 
+// อัปโหลดรูปของผู้ส่งไปเก็บที่ Supabase (คีย์นี้เป็นคีย์สาธารณะ อัปโหลดได้อย่างเดียว)
+const STORE = 'https://xokusoiracpepzgimuwl.supabase.co/storage/v1/object/';
+const KEY = 'sb_publishable_NmkvFi6yWC_1x1SwCXPZ0A_ixl0t18J';
+const isId = v => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v);
+const photoUrl = id => STORE + 'public/cards/' + id + '.jpg';
+let photoId = '', pick = 0;
+
+// ย่อรูปในเครื่องก่อนส่ง (ข้อมูลตำแหน่งในไฟล์รูปจะถูกตัดทิ้งด้วย)
+async function shrink(file) {
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  await img.decode();
+  const scale = Math.min(1, 900 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth * scale);
+  c.height = Math.round(img.naturalHeight * scale);
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0, c.width, c.height);
+  URL.revokeObjectURL(img.src);
+  for (const quality of [.82, .65, .45]) {
+    const blob = await new Promise(done => c.toBlob(done, 'image/jpeg', quality));
+    if (blob.size <= 400000) return blob;
+  }
+  throw new Error('too big');
+}
+function newId() {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return h.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}
+function busyPhoto(on) { $('copy').disabled = $('showqr').disabled = on; }
+function clearPhoto() {
+  pick++; photoId = ''; busyPhoto(false);
+  $('pic').value = '';
+  $('preview').hidden = $('unphoto').hidden = $('qr').hidden = true;
+  $('picname').textContent = 'แตะเพื่อเลือกรูป';
+  $('result').textContent = '';
+}
+$('unphoto').onclick = clearPhoto;
+$('pic').onchange = async () => {
+  const file = $('pic').files[0];
+  if (!file) return;
+  clearPhoto();
+  const mine = pick;
+  busyPhoto(true);
+  $('picname').textContent = 'กำลังอัปโหลด...';
+  try {
+    const blob = await shrink(file);
+    const id = newId();
+    const res = await fetch(STORE + 'cards/' + id + '.jpg', {
+      method:'POST', headers:{ apikey:KEY, 'Content-Type':'image/jpeg' }, body:blob
+    });
+    if (!res.ok) throw new Error(res.status);
+    if (mine !== pick) return;
+    photoId = id;
+    $('preview').src = URL.createObjectURL(blob);
+    $('preview').hidden = $('unphoto').hidden = false;
+    $('picname').textContent = 'เปลี่ยนรูป';
+    $('result').textContent = 'แนบรูปแล้ว กดคัดลอกลิงก์ได้เลย';
+  } catch {
+    if (mine !== pick) return;
+    clearPhoto();
+    $('result').textContent = 'แนบรูปไม่สำเร็จ ลองรูปอื่นหรือลองใหม่อีกครั้ง';
+    return;
+  }
+  busyPhoto(false);
+};
+
 // รูปถ่าย: วางไฟล์ photo.jpg ไว้ข้าง index.html แล้วจะขึ้นในใบสุดท้าย
 const photo = new Image();
 let photoOk = false;
 photo.onload = () => { photoOk = true; if (pages[index].last) render(); };
-photo.src = 'photo.jpg';
+const sent = q.get('p') || '';
+photo.crossOrigin = 'anonymous';
+photo.src = isId(sent) ? photoUrl(sent) : 'photo.jpg';
+if (isId(sent)) { // รูปที่แนบมากับลิงก์ ขึ้นบนหน้าต้อนรับ
+  const face = $('welcomephoto');
+  face.onload = () => { face.hidden = false; face.parentElement.classList.add('has-photo'); };
+  face.src = photoUrl(sent);
+}
 
 // บันทึกการ์ดใบที่เปิดอยู่เป็นรูป
 async function cardImage() {

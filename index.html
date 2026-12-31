@@ -581,7 +581,9 @@ $('copy').onclick = async () => {
     if (window.ClipboardItem) {
       await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then(t => new Blob([t], { type:'text/plain' })) })]);
     } else await navigator.clipboard.writeText(await link);
-    $('result').textContent = 'คัดลอกแล้ว ส่งให้เขาได้เลย';
+    $('result').textContent = /[?&](to|from|msg)=/.test(await link)
+      ? '⚠️ สร้างลิงก์สั้นไม่สำเร็จ ลิงก์นี้คนรับจะเห็นข้อความก่อนเปิด ลองกดใหม่อีกครั้ง'
+      : 'คัดลอกลิงก์สั้นแล้ว ส่งให้เขาได้เลย';
   } catch {
     $('result').textContent = await link;
   }

@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ฉีกปีเก่า รับปีใหม่ ๒๕๗๐</title>
+<meta property="og:title" content="มีคนส่งปฏิทินปีใหม่ให้คุณ">
+<meta property="og:description" content="ฉีกใบสุดท้ายของปี แล้วรับพรปีใหม่ 2570">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23fbf3e1'/><rect width='32' height='9' fill='%23c8321e'/><text x='16' y='27' font-size='18' font-weight='bold' text-anchor='middle' fill='%23c8321e'>1</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Chonburi&family=Charmonman:wght@700&family=Trirong:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --wall:#0f3b36; --paper:#fbf3e1; --red:#c8321e; --ink:#2a2018; --gold:#e8b23a; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body {
+    min-height:100vh; min-height:100dvh; overflow-x:hidden;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px;
+    padding:20px 16px;
+    font-family:'Trirong', serif; color:var(--paper);
+    background:
+      radial-gradient(circle at 50% 30%, rgba(255,214,140,.22), transparent 60%),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.09) 0 2px, transparent 2px 46px),
+      var(--wall);
+  }
+  #hello { font-family:'Charmonman', cursive; font-size:1.7rem; color:var(--gold); text-align:center; overflow-wrap:anywhere; max-width:360px; }
+
+  .calendar { width:min(340px, 90vw); position:relative; filter:drop-shadow(0 22px 24px rgba(0,0,0,.45)); }
+  .nail { position:absolute; top:-12px; left:50%; width:16px; height:16px; margin-left:-8px; border-radius:50%;
+    background:radial-gradient(circle at 35% 35%, #fff, #777 55%, #333); z-index:30; }
+  .binding { height:46px; background:var(--red); border-radius:10px 10px 0 0; display:flex; align-items:center; justify-content:space-around;
+    color:var(--gold); font-family:'Chonburi', serif; position:relative; z-index:20; border-bottom:4px double var(--gold); }
+  .pad { position:relative; height:min(440px, 62vh); min-height:390px;
+    box-shadow:0 4px 0 #e6dac0, 0 6px 0 #c9bda3, 0 8px 0 #e6dac0, 0 11px 0 #b9ad93; }
+
+  .page {
+    position:absolute; inset:0; background:var(--paper); color:var(--ink);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; text-align:center;
+    padding:22px 20px 18px; user-select:none; -webkit-user-select:none; touch-action:none;
+    transform-origin:20% 0;
+  }
+  .page::before { content:""; position:absolute; top:0; left:0; right:0; height:8px;
+    background:radial-gradient(circle, var(--wall) 2px, transparent 2.5px) 0 0/14px 8px; opacity:.45; }
+  .page.top { cursor:grab; }
+  .page.top:active { cursor:grabbing; }
+  .page.fall { transition:transform .9s cubic-bezier(.45,0,.9,.55), opacity .9s ease-in; pointer-events:none; }
+  .page.back { transition:transform .35s cubic-bezier(.3,1.6,.6,1); }
+
+  .month { font-family:'Chonburi', serif; font-size:1.35rem; color:var(--red); }
+  .year { font-size:.85rem; letter-spacing:.04em; }
+  .big { font-family:'Chonburi', serif; font-size:9.5rem; line-height:1.05; color:var(--red); }
+  .weekday { font-family:'Chonburi', serif; font-size:1.3rem; }
+  .note { border-top:1.5px solid var(--red); border-bottom:1.5px solid var(--red); padding:8px 0; width:100%; font-size:.95rem; line-height:1.6; }
+
+  .wish-title { font-family:'Charmonman', cursive; font-size:2.3rem; color:var(--red); line-height:1.4; }
+  .wish { font-size:1.12rem; line-height:1.9; }
+  .stamp { width:92px; height:92px; border:3px double var(--red); border-radius:50%; color:var(--red);
+    display:grid; place-content:center; transform:rotate(-12deg); font-family:'Chonburi', serif; font-size:1.25rem; line-height:1.3; }
+  .sign { font-family:'Charmonman', cursive; font-size:1.3rem; overflow-wrap:anywhere; }
+
+  #hint { font-size:.95rem; opacity:.85; margin-top:10px; text-align:center; }
+  button { font-family:'Trirong', serif; font-size:1rem; cursor:pointer; border-radius:999px; padding:10px 20px; border:1.5px solid var(--gold); background:transparent; color:var(--paper); }
+  button.solid { background:var(--gold); color:var(--ink); font-weight:600; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+
+  dialog { margin:auto; width:min(340px, 92vw); border:0; border-radius:14px; padding:22px; background:var(--paper); color:var(--ink); font-family:'Trirong', serif; }
+  dialog::backdrop { background:rgba(0,0,0,.65); }
+  dialog label { display:block; margin:12px 0 4px; }
+  dialog input { width:100%; padding:10px; font:inherit; font-size:16px; border:1px solid #b9ad93; border-radius:8px; background:#fff; color:var(--ink); }
+  dialog .actions { margin-top:18px; }
+  dialog button { color:var(--ink); border-color:var(--red); }
+
+  canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:40; }
+  @media (prefers-reduced-motion: reduce) { .page.fall, .page.back { transition-duration:.01s; } }
+</style>
+</head>
+<body>
+
+<p id="hello">ส่งท้ายปีเก่า ต้อนรับปีใหม่</p>
+
+<main class="calendar">
+  <div class="nail"></div>
+  <div class="binding"><span>๒๕๖๙</span><span>✿</span><span>๒๕๗๐</span></div>
+  <div class="pad" id="pad"></div>
+</main>
+
+<p id="hint" aria-live="polite">จับกระดาษแล้วดึงลง เพื่อฉีกปีเก่าทิ้ง</p>
+
+<div class="actions">
+  <button id="tear" class="solid">ฉีกเลย</button>
+  <button id="make">ส่งต่อให้คนที่คุณรัก</button>
+</div>
+
+<dialog id="dlg">
+  <h2>สร้างปฏิทินของคุณ</h2>
+  <label for="to">ส่งถึง</label>
+  <input id="to" maxlength="40" placeholder="เช่น แม่">
+  <label for="from">จาก</label>
+  <input id="from" maxlength="40" placeholder="ชื่อของคุณ">
+  <label for="msg">คำอวยพรของคุณเอง (ไม่ใส่ก็ได้)</label>
+  <input id="msg" maxlength="140">
+  <div class="actions">
+    <button id="copy">คัดลอกลิงก์</button>
+    <button id="close">ปิด</button>
+  </div>
+  <p id="result" style="margin-top:10px;font-size:.85rem;word-break:break-all"></p>
+</dialog>
+
+<canvas id="fx"></canvas>
+
+<script>
+const q = new URLSearchParams(location.search);
+const to = (q.get('to') || '').slice(0, 40);
+const from = (q.get('from') || '').slice(0, 40);
+const msg = (q.get('msg') || '').slice(0, 140);
+if (to) document.getElementById('hello').textContent = 'ถึง ' + to;
+
+// ใบปฏิทินเรียงจากบนลงล่าง
+const pages = [
+  { type:'date', month:'ธันวาคม', year:'พุทธศักราช ๒๕๖๙ · 2026', day:'31', weekday:'วันพฤหัสบดี',
+    note:'ใบสุดท้ายของปี\nเรื่องหนัก ๆ ทิ้งไว้กับกระดาษใบนี้' },
+  { type:'date', month:'มกราคม', year:'พุทธศักราช ๒๕๗๐ · 2027', day:'1', weekday:'วันศุกร์',
+    note:'สวัสดีปีใหม่ ✿ ฤกษ์ดีตลอดทั้งวัน\nฉีกต่อ มีพรรออยู่' },
+  { type:'wish', title:'สุขภาพ', text:'ขอให้แข็งแรง\nกินอิ่ม นอนหลับ\nตื่นมาไม่ปวดหลัง', stamp:'แข็ง\nแรง' },
+  { type:'wish', title:'การเงิน', text:'ขอให้เงินเข้าไวกว่าเงินออก\nหยิบจับอะไรก็งอกเงย\nสิ้นเดือนยังยิ้มได้', stamp:'รวย\nรวย' },
+  { type:'wish', title:'หัวใจ', text:'ขอให้ได้อยู่ใกล้คนที่รัก\nเจอแต่คนใจดี\nและใจดีกับตัวเองด้วย', stamp:'สุข\nใจ' },
+  { type:'wish', title:'สวัสดีปีใหม่', text: msg || 'ขอให้ ๓๖๕ ใบต่อจากนี้\nเป็นวันที่ดีของคุณทุกใบ', stamp:'๒๕\n๗๐', sign: from ? 'ด้วยรัก จาก ' + from : 'ด้วยรักและปรารถนาดี', last:true }
+];
+
+const pad = document.getElementById('pad');
+const hint = document.getElementById('hint');
+const tearBtn = document.getElementById('tear');
+let index = 0, busy = false;
+
+function el(cls, text) {
+  const e = document.createElement('div');
+  e.className = cls;
+  e.textContent = text;
+  e.style.whiteSpace = 'pre-line';
+  return e;
+}
+function build(p) {
+  const page = el('page', '');
+  page.style.whiteSpace = 'normal';
+  if (p.type === 'date') {
+    const head = el('', '');
+    head.append(el('month', p.month), el('year', p.year));
+    page.append(head, el('big', p.day), el('weekday', p.weekday), el('note', p.note));
+  } else {
+    page.append(el('wish-title', p.title), el('wish', p.text), el('stamp', p.stamp), el('sign', p.sign || '✿'));
+  }
+  return page;
+}
+function render() {
+  pad.querySelectorAll('.page:not(.fall)').forEach(n => n.remove());
+  if (pages[index + 1]) pad.prepend(build(pages[index + 1]));
+  const top = build(pages[index]);
+  top.classList.add('top');
+  pad.append(top);
+  attachDrag(top);
+  const last = pages[index].last;
+  tearBtn.textContent = last ? 'ดูอีกรอบ' : 'ฉีกเลย';
+  hint.textContent = last ? 'ขอให้เป็นปีที่ดีนะ'
+    : index === 0 ? 'จับกระดาษแล้วดึงลง เพื่อฉีกปีเก่าทิ้ง' : 'ดึงลงเพื่อฉีกใบต่อไป';
+}
+
+function tear(dx = 40) {
+  if (busy || pages[index].last) return;
+  busy = true;
+  const top = pad.querySelector('.page.top');
+  const dir = dx >= 0 ? 1 : -1;
+  top.classList.remove('top', 'back');
+  top.classList.add('fall');
+  top.style.zIndex = 10;
+  requestAnimationFrame(() => {
+    top.style.transform = `translate(${dir * 160}px, 110vh) rotate(${dir * 48}deg)`;
+    top.style.opacity = 0;
+  });
+  ripSound();
+  navigator.vibrate?.(30);
+  index++;
+  render();
+  if (index === 1) { burst(220); setTimeout(() => burst(160), 600); }
+  if (pages[index].last) burst(260);
+  setTimeout(() => top.remove(), 950);
+  setTimeout(() => busy = false, 350);
+}
+
+function attachDrag(page) {
+  let sx, sy, dx = 0, dy = 0, down = false;
+  page.addEventListener('pointerdown', e => {
+    if (pages[index].last) return;
+    down = true; sx = e.clientX; sy = e.clientY; dx = dy = 0;
+    page.classList.remove('back');
+    page.setPointerCapture(e.pointerId);
+  });
+  page.addEventListener('pointermove', e => {
+    if (!down) return;
+    dx = e.clientX - sx; dy = Math.max(0, e.clientY - sy);
+    page.style.transform = `translate(${dx * .25}px, ${dy * .5}px) rotate(${dx * .05 - dy * .03}deg)`;
+  });
+  const end = () => {
+    if (!down) return;
+    down = false;
+    if (dy > 90 || Math.abs(dx) > 120) tear(dx);
+    else { page.classList.add('back'); page.style.transform = ''; }
+  };
+  page.addEventListener('pointerup', end);
+  page.addEventListener('pointercancel', end);
+}
+
+tearBtn.onclick = () => {
+  if (pages[index].last) { index = 0; render(); } else tear();
+};
+
+// เสียงฉีกกระดาษ สังเคราะห์เอง ไม่ต้องใช้ไฟล์เสียง
+let audio;
+function ripSound() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = audio || new AC();
+  audio.resume();
+  const len = audio.sampleRate * .35;
+  const buf = audio.createBuffer(1, len, audio.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (Math.random() > .55 ? 1 : .15) * (1 - i / len);
+  const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+  src.buffer = buf;
+  filter.type = 'highpass'; filter.frequency.value = 1500;
+  gain.gain.value = .25;
+  src.connect(filter).connect(gain).connect(audio.destination);
+  src.start();
+}
+
+// กลีบดาวเรืองกับเศษกระดาษปฏิทิน
+const cv = document.getElementById('fx'), cx = cv.getContext('2d');
+let bits = [], running = false;
+function size() { cv.width = innerWidth; cv.height = innerHeight; }
+addEventListener('resize', size); size();
+function burst(n) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#f29f05', '#ffc83d', '#e8601c', '#fbf3e1', '#c8321e'];
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.random() * 11 + 2;
+    bits.push({ x:cv.width / 2, y:cv.height * .4, vx:Math.cos(a) * s, vy:Math.sin(a) * s - 6,
+      r:Math.random() * 6 + 3, rot:Math.random() * 6, spin:(Math.random() - .5) * .3,
+      color:colors[i % colors.length], petal:i % 5 < 3 });
+  }
+  if (!running) { running = true; requestAnimationFrame(frame); }
+}
+function frame() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  bits = bits.filter(b => b.y < cv.height + 20);
+  for (const b of bits) {
+    b.vx *= .97; b.vy = Math.min(b.vy + .22, 3.2); b.x += b.vx + Math.sin(b.rot) * .8; b.y += b.vy; b.rot += b.spin;
+    cx.save(); cx.translate(b.x, b.y); cx.rotate(b.rot); cx.fillStyle = b.color;
+    if (b.petal) { cx.beginPath(); cx.ellipse(0, 0, b.r, b.r * .5, 0, 0, Math.PI * 2); cx.fill(); }
+    else cx.fillRect(-b.r, -b.r * .7, b.r * 2, b.r * 1.4);
+    cx.restore();
+  }
+  if (bits.length) requestAnimationFrame(frame); else running = false;
+}
+
+// สร้างลิงก์ส่วนตัว
+const dlg = document.getElementById('dlg');
+const $ = id => document.getElementById(id);
+$('make').onclick = () => { $('result').textContent = ''; dlg.showModal(); };
+$('close').onclick = () => dlg.close();
+$('copy').onclick = async () => {
+  const url = new URL(location.href.split(/[?#]/)[0]);
+  for (const k of ['to', 'from', 'msg']) {
+    const v = $(k).value.trim();
+    if (v) url.searchParams.set(k, v);
+  }
+  try {
+    await navigator.clipboard.writeText(url.href);
+    $('result').textContent = 'คัดลอกแล้ว ส่งให้เขาได้เลย';
+  } catch {
+    $('result').textContent = url.href;
+  }
+};
+
+render();
+</script>
+</body>
+</html>

@@ -71,26 +71,20 @@
   canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:40; }
   @media (prefers-reduced-motion: reduce) { .page.fall, .page.back { transition-duration:.01s; } }
 
-  /* สีสันสดใส */
-  body { color:#fff; background:linear-gradient(160deg, #1b0a5c 0%, #5b12a8 40%, #c4168c 75%, #ff6a3d 100%) fixed; }
-  #hello { color:#ffe44d; text-shadow:0 2px 12px rgba(0,0,0,.35); }
-  .binding { background:linear-gradient(90deg, #ff2d75, #ff8a00, #ffd300, #22c55e, #00b4ff, #8b5cf6); color:#fff; border-bottom-color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.5); }
-  .pad { box-shadow:0 4px 0 #ffd300, 0 8px 0 #00c2ff, 0 12px 0 #ff2d75; }
-  .page { color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.35); }
+  /* สีพื้นเรียบ อ่านง่าย: พื้นน้ำเงินเข้ม การ์ดแดง ตัวเน้นสีทอง */
+  body { color:#fff; background:#101a3a; }
+  #hello { color:#ffd54a; }
+  .binding { background:#ffd54a; color:#8f0f14; border-bottom-color:#8f0f14; }
+  .pad { box-shadow:0 5px 0 #8f0f14; }
+  .page { color:#fff; background:#c4161c; cursor:pointer; }
   .page.top { cursor:pointer; }
   .page::before { display:none; }
-  .page .month, .page .big, .page .wish-title { color:#fff200; }
+  .page .month, .page .big, .page .wish-title { color:#ffd54a; }
   .page .weekday { color:#fff; }
-  .page .note { border-color:rgba(255,255,255,.8); }
-  .page .stamp { color:#fff; border-color:#fff; background:rgba(255,255,255,.18); }
-  .c0 { background:linear-gradient(150deg, #ff2d75, #ff7a00); }
-  .c1 { background:linear-gradient(150deg, #7b2ff7, #f107a3); }
-  .c2 { background:linear-gradient(150deg, #00a86b, #0083d6); }
-  .c3 { background:linear-gradient(150deg, #e85d00, #e60067); }
-  .c4 { background:linear-gradient(150deg, #e5006e, #9b00e8); }
-  .c5 { background:linear-gradient(150deg, #0066ff, #00a9b8); }
-  button { border-color:#fff; color:#fff; }
-  button.solid { background:#ffe44d; border-color:#ffe44d; color:#3b0764; }
+  .page .note { border-color:#ffd54a; }
+  .page .stamp { color:#ffd54a; border-color:#ffd54a; }
+  button { border-color:#ffd54a; color:#fff; }
+  button.solid { background:#ffd54a; color:#3a0a0c; }
 </style>
 </head>
 <body>
@@ -108,6 +102,7 @@
 <div class="actions">
   <button id="tear" class="solid">การ์ดถัดไป</button>
   <button id="make">ส่งต่อให้คนที่คุณรัก</button>
+  <button id="music" aria-pressed="false">♫ เปิดเพลง</button>
 </div>
 
 <dialog id="dlg">
@@ -213,7 +208,7 @@ function el(cls, text) {
   return e;
 }
 function build(p) {
-  const page = el('page c' + pages.indexOf(p) % 6, '');
+  const page = el('page', '');
   page.style.whiteSpace = 'normal';
   if (p.type === 'date') {
     const head = el('', '');
@@ -308,6 +303,72 @@ function ripSound() {
   src.start();
 }
 
+// เพลง Auld Lang Syne (ทำนองสาธารณสมบัติ) สังเคราะห์เป็นเสียงกล่องดนตรี
+const tune = [ // [โน้ต MIDI, จำนวนจังหวะ]
+  [60,1],
+  [65,1.5],[65,.5],[65,1],[69,1], [67,1.5],[65,.5],[67,1],[69,1], [65,1.5],[65,.5],[69,1],[72,1], [74,3],[74,1],
+  [72,1.5],[69,.5],[69,1],[65,1], [67,1.5],[65,.5],[67,1],[69,1], [65,1.5],[62,.5],[62,1],[60,1], [65,3]
+];
+const musicBtn = document.getElementById('music');
+let master, playing = false;
+function playTune() {
+  const beat = .55;
+  let t = audio.currentTime + .1;
+  for (const [note, len] of tune) {
+    const f = 440 * 2 ** ((note - 69) / 12);
+    for (const [mult, type, vol] of [[1, 'triangle', .22], [2, 'sine', .06], [.5, 'sine', .08]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = type; o.frequency.value = f * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(vol, t + .02);
+      g.gain.exponentialRampToValueAtTime(.001, t + len * beat + .3);
+      o.connect(g).connect(master);
+      o.start(t); o.stop(t + len * beat + .35);
+    }
+    t += len * beat;
+  }
+  // วนซ้ำโดยนับตามนาฬิกาเสียง จึงหยุดรอได้ตอนพักหน้าจอ
+  const marker = audio.createOscillator(), mute = audio.createGain();
+  mute.gain.value = 0;
+  marker.connect(mute).connect(audio.destination);
+  marker.onended = playTune;
+  marker.start(); marker.stop(t + .8);
+}
+function setMusic(on) {
+  playing = on;
+  musicBtn.textContent = on ? '♫ ปิดเพลง' : '♫ เปิดเพลง';
+  musicBtn.setAttribute('aria-pressed', on);
+  if (master) master.gain.value = on ? 1 : 0;
+}
+function startMusic() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  audio = audio || new AC();
+  audio.resume();
+  if (!master) {
+    master = audio.createGain();
+    master.connect(audio.destination);
+    playTune();
+  }
+  setMusic(true);
+}
+// เบราว์เซอร์ให้เล่นเสียงได้หลังผู้ใช้แตะหน้าจอแล้วเท่านั้น เพลงจึงเริ่มตอนแตะครั้งแรก
+let started = false;
+function firstTouch(e) {
+  if (started || e.target === musicBtn) return;
+  started = true;
+  startMusic();
+}
+addEventListener('pointerup', firstTouch, true);
+addEventListener('click', firstTouch, true);
+musicBtn.onclick = () => {
+  started = true;
+  playing ? setMusic(false) : startMusic();
+};
+document.addEventListener('visibilitychange', () => {
+  if (audio) document.hidden ? audio.suspend() : audio.resume();
+});
+
 // พลุ
 const cv = document.getElementById('fx'), cx = cv.getContext('2d');
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -359,7 +420,7 @@ function frame() {
   else { running = false; cx.clearRect(0, 0, cv.width, cv.height); }
 }
 burst(3);
-setInterval(() => { if (!document.hidden) burst(1); }, 1800);
+setInterval(() => { if (!document.hidden) burst(2); }, 1400);
 
 // สร้างลิงก์ส่วนตัว
 const dlg = document.getElementById('dlg');

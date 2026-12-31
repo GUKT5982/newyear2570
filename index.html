@@ -220,10 +220,8 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" defer></script>
 <script>
 const q = new URLSearchParams(location.search);
-const to = (q.get('to') || '').slice(0, 40);
-const from = (q.get('from') || '').slice(0, 40);
-const msg = (q.get('msg') || '').slice(0, 140);
-if (to) document.getElementById('hello').textContent = 'ถึง ' + to;
+// ข้อมูลการ์ด เติมภายหลังด้วย applyCard (จากลิงก์สั้น ?c= หรือลิงก์แบบยาวเดิม)
+let to = '';
 
 // คลังคำอวยพร เพิ่มคำใหม่ในแต่ละหมวดได้เลย
 const wishes = {
@@ -288,7 +286,7 @@ const pages = [
   { type:'wish', title:'การเงิน', stamp:'รวย\nรวย' },
   { type:'wish', title:'หัวใจ', stamp:'สุข\nใจ' },
   { type:'wish', title:'การงาน', stamp:'ปัง\nปัง' },
-  { type:'wish', title:'สวัสดีปีใหม่', text: msg || 'ขอให้ ๓๖๕ ใบต่อจากนี้\nเป็นวันที่ดีของคุณทุกใบ', stamp:'๒๕\n๗๐', sign: from ? 'ด้วยรัก จาก ' + from : 'ด้วยรักและปรารถนาดี', last:true }
+  { type:'wish', title:'สวัสดีปีใหม่', text:'ขอให้ ๓๖๕ ใบต่อจากนี้\nเป็นวันที่ดีของคุณทุกใบ', stamp:'๒๕\n๗๐', sign:'ด้วยรักและปรารถนาดี', last:true }
 ];
 
 const pad = document.getElementById('pad');
@@ -528,19 +526,34 @@ const dlg = document.getElementById('dlg');
 const $ = id => document.getElementById(id);
 $('make').onclick = () => { $('result').textContent = ''; $('qr').hidden = true; dlg.showModal(); };
 $('close').onclick = () => dlg.close();
-function makeLink() {
+// เก็บข้อความไว้ในฐานข้อมูล แล้วใช้รหัสสั้นในลิงก์
+const API = 'https://xokusoiracpepzgimuwl.supabase.co/rest/v1/rpc/';
+async function rpc(name, body) {
+  const res = await fetch(API + name, {
+    method:'POST', headers:{ apikey:KEY, 'Content-Type':'application/json' },
+    body:JSON.stringify(body), signal:AbortSignal.timeout?.(8000)
+  });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+const saved = new Map(); // ข้อมูลเดิมใช้รหัสเดิม ไม่สร้างซ้ำ
+async function makeLink() {
   const url = new URL(location.href.split(/[?#]/)[0]);
-  for (const k of ['to', 'from', 'msg']) {
-    const v = $(k).value.trim();
-    if (v) url.searchParams.set(k, v);
+  const card = { to:$('to').value.trim(), from:$('from').value.trim(), msg:$('msg').value.trim(), p:photoId };
+  if (!Object.values(card).some(Boolean)) return url;
+  const key = JSON.stringify(card);
+  try {
+    if (!saved.has(key)) saved.set(key, await rpc('create_card', { p_to:card.to, p_from:card.from, p_msg:card.msg, p_photo:card.p }));
+    url.searchParams.set('c', saved.get(key));
+  } catch { // ฐานข้อมูลใช้ไม่ได้ ใช้ลิงก์แบบยาวแทน
+    for (const [k, v] of Object.entries(card)) if (v) url.searchParams.set(k, v);
   }
-  if (photoId) url.searchParams.set('p', photoId);
   return url;
 }
-$('showqr').onclick = () => {
+$('showqr').onclick = async () => {
   if (!window.qrcode) { $('result').textContent = 'โหลดตัวสร้าง QR ไม่สำเร็จ ลองรีเฟรชหน้า'; return; }
   const qr = qrcode(0, 'M');
-  qr.addData(makeLink().href);
+  qr.addData((await makeLink()).href);
   qr.make();
   const n = qr.getModuleCount(), cell = 8, pad = 32;
   const c = document.createElement('canvas'), g = c.getContext('2d');
@@ -561,12 +574,16 @@ dlg.querySelectorAll('[data-msg]').forEach(chip => chip.onclick = () => {
 });
 ['to', 'from', 'msg'].forEach(k => $(k).oninput = () => { $('qr').hidden = true; $('result').textContent = ''; });
 $('copy').onclick = async () => {
-  const url = makeLink();
+  $('result').textContent = 'กำลังสร้างลิงก์...';
+  const link = makeLink().then(url => url.href);
   try {
-    await navigator.clipboard.writeText(url.href);
+    // ส่ง promise ให้คลิปบอร์ดตั้งแต่ตอนกด ไม่อย่างนั้น iPhone จะไม่ยอมคัดลอก
+    if (window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': link.then(t => new Blob([t], { type:'text/plain' })) })]);
+    } else await navigator.clipboard.writeText(await link);
     $('result').textContent = 'คัดลอกแล้ว ส่งให้เขาได้เลย';
   } catch {
-    $('result').textContent = url.href;
+    $('result').textContent = await link;
   }
 };
 
@@ -643,14 +660,7 @@ $('pic').onchange = async () => {
 const photo = new Image();
 let photoOk = false;
 photo.onload = () => { photoOk = true; if (pages[index].last) render(); };
-const sent = q.get('p') || '';
 photo.crossOrigin = 'anonymous';
-photo.src = isId(sent) ? photoUrl(sent) : 'photo.jpg';
-if (isId(sent)) { // รูปที่แนบมากับลิงก์ ขึ้นบนหน้าต้อนรับ
-  const face = $('welcomephoto');
-  face.onload = () => { face.hidden = false; face.parentElement.classList.add('has-photo'); };
-  face.src = photoUrl(sent);
-}
 
 // บันทึกการ์ดใบที่เปิดอยู่เป็นรูป
 async function cardImage() {
@@ -745,8 +755,6 @@ for (const word of ['Happy', 'New Year']) {
 }
 const behind = document.querySelectorAll('body > main, body > .actions');
 behind.forEach(n => n.inert = true);
-if (to) $('greet').textContent = 'ถึง ' + to + (from ? ' จาก ' + from : '');
-else if (from) $('greet').textContent = 'จาก ' + from;
 welcome.onclick = () => {
   welcome.classList.add('gone');
   behind.forEach(n => n.inert = false);
@@ -755,8 +763,30 @@ welcome.onclick = () => {
 };
 $('enter').focus({ preventScroll:true });
 
+// แสดงชื่อ คำอวยพร และรูปของการ์ดใบนี้
+function applyCard(card) {
+  const clean = (v, n) => String(v || '').slice(0, n);
+  to = clean(card.to, 40);
+  const from = clean(card.from, 40), msg = clean(card.msg, 140), sent = clean(card.p, 36);
+  const final = pages[pages.length - 1];
+  if (to) $('hello').textContent = 'ถึง ' + to;
+  if (msg) final.text = msg;
+  if (from) final.sign = 'ด้วยรัก จาก ' + from;
+  $('greet').textContent = [to && 'ถึง ' + to, from && 'จาก ' + from].filter(Boolean).join(' ');
+  photo.src = isId(sent) ? photoUrl(sent) : 'photo.jpg';
+  const face = $('welcomephoto');
+  if (face && isId(sent)) {
+    face.onload = () => { face.hidden = false; face.parentElement.classList.add('has-photo'); };
+    face.src = photoUrl(sent);
+  }
+  if (pages[index].last) render();
+}
+
 newWishes();
 render();
+const code = q.get('c');
+if (code) rpc('get_card', { p_code:code }).then(card => applyCard(card || {})).catch(() => applyCard({}));
+else applyCard(Object.fromEntries(q));
 </script>
 </body>
 </html>

@@ -147,6 +147,15 @@
   .has-photo h1 { font-size:clamp(2.2rem, 9vw, 4rem); }
   .has-photo .thai { font-size:clamp(2rem, 7vw, 3rem); line-height:1.7; }
   .has-photo #enter { margin-top:14px; }
+
+  /* ของแถมลับสำหรับคนที่รอจนเที่ยงคืน */
+  #egg { position:fixed; inset:0; z-index:38; display:flex; padding:20px; overflow:auto; background:rgba(8,12,32,.94); }
+  #egg[hidden] { display:none; }
+  .egg-box { margin:auto; width:min(360px, 100%); text-align:center; }
+  #eggicon { font-size:4.5rem; line-height:1.3; }
+  #eggtitle { font-family:'Chonburi', serif; font-weight:400; font-size:1.7rem; line-height:1.6; color:#ffd54a; }
+  #eggtext { margin:10px 0 24px; font-size:1.1rem; line-height:1.9; white-space:pre-line; }
+  #eggbtn { position:relative; font-weight:600; transition:transform .2s; }
 </style>
 </head>
 <body>
@@ -214,6 +223,15 @@
     <a id="qrsave" download="newyear-qr.png">บันทึกรูป QR</a>
   </div>
 </dialog>
+
+<div id="egg" role="dialog" aria-modal="true" aria-labelledby="eggtitle" hidden>
+  <div class="egg-box">
+    <div id="eggicon" aria-hidden="true"></div>
+    <h2 id="eggtitle"></h2>
+    <p id="eggtext"></p>
+    <button id="eggbtn" class="solid"></button>
+  </div>
+</div>
 
 <canvas id="fx"></canvas>
 
@@ -734,10 +752,46 @@ function countdown() {
     waiting = false;
     if (index === 0) tear();
     burst(25);
+    setTimeout(showEgg, 6000); // ให้ชมพลุก่อน แล้วค่อยแซว
   }
 }
+// ของแถมลับ: เห็นเฉพาะคนที่เปิดหน้ารอจนข้ามเที่ยงคืน
+const eggPages = [
+  ['👀', 'อ้าว... ยังอยู่อีกเหรอ', 'นั่งดูเลขนับถอยหลังจนครบจริง ๆ ด้วย', 'ก็รออะ'],
+  ['🤨', 'ถามจริง', 'คืนนี้ไม่มีใครชวนไปเคาต์ดาวน์เลยเหรอ', 'อย่าถามได้ไหม'],
+  ['🏆', 'ยินดีด้วย!', 'คุณได้รับตำแหน่ง\n“ผู้เฝ้าปฏิทินดีเด่น ประจำปี ๒๕๗๐”\nมีคุณสมบัติครบ คือ ว่างมาก', 'รับเงินรางวัล'],
+  ['🫶', 'เงินไม่มีหรอก', 'มีแต่คำอวยพร\nขอให้ปีนี้มีคนนั่งรอคุณ\nเหมือนที่คุณนั่งรอเลขพวกนี้', 'โอเค ไปนอนละ']
+];
+let eggStep = 0, dodges = 0;
+function drawEgg() {
+  const [icon, title, text, label] = eggPages[eggStep];
+  $('eggicon').textContent = icon;
+  $('eggtitle').textContent = title;
+  $('eggtext').textContent = text;
+  $('eggbtn').textContent = label;
+  $('eggbtn').style.transform = '';
+  dodges = 0;
+}
+function showEgg() {
+  eggStep = 0;
+  drawEgg();
+  $('egg').hidden = false;
+  $('eggbtn').focus({ preventScroll:true });
+}
+$('eggbtn').onclick = () => {
+  if (eggStep === 2 && dodges < 3) { // ปุ่มเงินรางวัลวิ่งหนี 3 ครั้ง
+    const [x, y, label] = [[-90, 50, 'อุ๊ย พลาด'], [95, -10, 'ช้าไปนะ'], [0, 70, 'เอ้า ให้ก็ได้']][dodges++];
+    $('eggbtn').style.transform = `translate(${x}px, ${y}px)`;
+    $('eggbtn').textContent = label;
+    return;
+  }
+  if (++eggStep < eggPages.length) { drawEgg(); burst(2); }
+  else { $('egg').hidden = true; burst(8); }
+};
+
 countdown();
 setInterval(countdown, 250);
+if (q.has('egg')) showEgg(); // ไว้แอบดูก่อนเที่ยงคืน
 
 // ป๊อปอัพต้อนรับ: แตะเพื่อเข้าหน้าปฏิทิน (การแตะนี้เริ่มเพลงด้วย)
 const welcome = $('welcome');

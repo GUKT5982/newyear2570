@@ -70,6 +70,27 @@
 
   canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:40; }
   @media (prefers-reduced-motion: reduce) { .page.fall, .page.back { transition-duration:.01s; } }
+
+  /* สีสันสดใส */
+  body { color:#fff; background:linear-gradient(160deg, #1b0a5c 0%, #5b12a8 40%, #c4168c 75%, #ff6a3d 100%) fixed; }
+  #hello { color:#ffe44d; text-shadow:0 2px 12px rgba(0,0,0,.35); }
+  .binding { background:linear-gradient(90deg, #ff2d75, #ff8a00, #ffd300, #22c55e, #00b4ff, #8b5cf6); color:#fff; border-bottom-color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.5); }
+  .pad { box-shadow:0 4px 0 #ffd300, 0 8px 0 #00c2ff, 0 12px 0 #ff2d75; }
+  .page { color:#fff; cursor:pointer; text-shadow:0 1px 6px rgba(0,0,0,.35); }
+  .page.top { cursor:pointer; }
+  .page::before { display:none; }
+  .page .month, .page .big, .page .wish-title { color:#fff200; }
+  .page .weekday { color:#fff; }
+  .page .note { border-color:rgba(255,255,255,.8); }
+  .page .stamp { color:#fff; border-color:#fff; background:rgba(255,255,255,.18); }
+  .c0 { background:linear-gradient(150deg, #ff2d75, #ff7a00); }
+  .c1 { background:linear-gradient(150deg, #7b2ff7, #f107a3); }
+  .c2 { background:linear-gradient(150deg, #00a86b, #0083d6); }
+  .c3 { background:linear-gradient(150deg, #e85d00, #e60067); }
+  .c4 { background:linear-gradient(150deg, #e5006e, #9b00e8); }
+  .c5 { background:linear-gradient(150deg, #0066ff, #00a9b8); }
+  button { border-color:#fff; color:#fff; }
+  button.solid { background:#ffe44d; border-color:#ffe44d; color:#3b0764; }
 </style>
 </head>
 <body>
@@ -82,10 +103,10 @@
   <div class="pad" id="pad"></div>
 </main>
 
-<p id="hint" aria-live="polite">จับกระดาษแล้วดึงลง เพื่อฉีกปีเก่าทิ้ง</p>
+<p id="hint" aria-live="polite">แตะการ์ด เพื่อฉีกปีเก่าทิ้ง</p>
 
 <div class="actions">
-  <button id="tear" class="solid">ฉีกเลย</button>
+  <button id="tear" class="solid">การ์ดถัดไป</button>
   <button id="make">ส่งต่อให้คนที่คุณรัก</button>
 </div>
 
@@ -192,7 +213,7 @@ function el(cls, text) {
   return e;
 }
 function build(p) {
-  const page = el('page', '');
+  const page = el('page c' + pages.indexOf(p) % 6, '');
   page.style.whiteSpace = 'normal';
   if (p.type === 'date') {
     const head = el('', '');
@@ -211,9 +232,9 @@ function render() {
   pad.append(top);
   attachDrag(top);
   const last = pages[index].last;
-  tearBtn.textContent = last ? 'ดูอีกรอบ' : 'ฉีกเลย';
-  hint.textContent = last ? 'ขอให้เป็นปีที่ดีนะ'
-    : index === 0 ? 'จับกระดาษแล้วดึงลง เพื่อฉีกปีเก่าทิ้ง' : 'ดึงลงเพื่อฉีกใบต่อไป';
+  tearBtn.textContent = last ? 'ดูอีกรอบ' : 'การ์ดถัดไป';
+  hint.textContent = last ? 'ขอให้เป็นปีที่ดีนะ · แตะการ์ดเพื่อดูอีกรอบ'
+    : index === 0 ? 'แตะการ์ด เพื่อฉีกปีเก่าทิ้ง' : 'แตะการ์ดเพื่อดูใบต่อไป';
 }
 
 function tear(dx = 40) {
@@ -232,8 +253,7 @@ function tear(dx = 40) {
   navigator.vibrate?.(30);
   index++;
   render();
-  if (index === 1) { burst(220); setTimeout(() => burst(160), 600); }
-  if (pages[index].last) burst(260);
+  burst(index === 1 || pages[index].last ? 6 : 2);
   setTimeout(() => top.remove(), 950);
   setTimeout(() => busy = false, 350);
 }
@@ -241,7 +261,6 @@ function tear(dx = 40) {
 function attachDrag(page) {
   let sx, sy, dx = 0, dy = 0, down = false;
   page.addEventListener('pointerdown', e => {
-    if (pages[index].last) return;
     down = true; sx = e.clientX; sy = e.clientY; dx = dy = 0;
     page.classList.remove('back');
     page.setPointerCapture(e.pointerId);
@@ -251,19 +270,24 @@ function attachDrag(page) {
     dx = e.clientX - sx; dy = Math.max(0, e.clientY - sy);
     page.style.transform = `translate(${dx * .25}px, ${dy * .5}px) rotate(${dx * .05 - dy * .03}deg)`;
   });
-  const end = () => {
+  const end = e => {
     if (!down) return;
     down = false;
-    if (dy > 90 || Math.abs(dx) > 120) tear(dx);
+    const tap = e.type === 'pointerup' && Math.hypot(e.clientX - sx, e.clientY - sy) < 10;
+    if (tap || dy > 90 || Math.abs(dx) > 120) next(dx);
     else { page.classList.add('back'); page.style.transform = ''; }
   };
   page.addEventListener('pointerup', end);
   page.addEventListener('pointercancel', end);
 }
 
-tearBtn.onclick = () => {
-  if (pages[index].last) { index = 0; newWishes(); render(); } else tear();
-};
+// ใบสุดท้ายแตะแล้ววนกลับใบแรกพร้อมคำชุดใหม่
+function next(dx) {
+  if (busy) return;
+  if (pages[index].last) { index = 0; newWishes(); render(); burst(); }
+  else tear(dx);
+}
+tearBtn.onclick = () => next();
 
 // เสียงฉีกกระดาษ สังเคราะห์เอง ไม่ต้องใช้ไฟล์เสียง
 let audio;
@@ -284,34 +308,58 @@ function ripSound() {
   src.start();
 }
 
-// กลีบดาวเรืองกับเศษกระดาษปฏิทิน
+// พลุ
 const cv = document.getElementById('fx'), cx = cv.getContext('2d');
-let bits = [], running = false;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const colors = ['#ff2d75', '#ffe44d', '#3dff8b', '#27d3ff', '#c77dff', '#ff8a00', '#ffffff'];
+let rockets = [], sparks = [], running = false;
 function size() { cv.width = innerWidth; cv.height = innerHeight; }
 addEventListener('resize', size); size();
-function burst(n) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const colors = ['#f29f05', '#ffc83d', '#e8601c', '#fbf3e1', '#c8321e'];
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2, s = Math.random() * 11 + 2;
-    bits.push({ x:cv.width / 2, y:cv.height * .4, vx:Math.cos(a) * s, vy:Math.sin(a) * s - 6,
-      r:Math.random() * 6 + 3, rot:Math.random() * 6, spin:(Math.random() - .5) * .3,
-      color:colors[i % colors.length], petal:i % 5 < 3 });
-  }
+function launch() {
+  rockets.push({ x:cv.width * (.1 + Math.random() * .8), y:cv.height,
+    ty:cv.height * (.08 + Math.random() * .35), color:colors[Math.floor(Math.random() * colors.length)] });
   if (!running) { running = true; requestAnimationFrame(frame); }
 }
-function frame() {
-  cx.clearRect(0, 0, cv.width, cv.height);
-  bits = bits.filter(b => b.y < cv.height + 20);
-  for (const b of bits) {
-    b.vx *= .97; b.vy = Math.min(b.vy + .22, 3.2); b.x += b.vx + Math.sin(b.rot) * .8; b.y += b.vy; b.rot += b.spin;
-    cx.save(); cx.translate(b.x, b.y); cx.rotate(b.rot); cx.fillStyle = b.color;
-    if (b.petal) { cx.beginPath(); cx.ellipse(0, 0, b.r, b.r * .5, 0, 0, Math.PI * 2); cx.fill(); }
-    else cx.fillRect(-b.r, -b.r * .7, b.r * 2, b.r * 1.4);
-    cx.restore();
-  }
-  if (bits.length) requestAnimationFrame(frame); else running = false;
+function burst(n = 3) {
+  if (still) return;
+  for (let i = 0; i < n; i++) setTimeout(launch, i * 220);
 }
+function explode(r) {
+  const second = colors[Math.floor(Math.random() * colors.length)];
+  for (let i = 0; i < 90; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.sqrt(Math.random()) * 7;
+    sparks.push({ x:r.x, y:r.y, vx:Math.cos(a) * s, vy:Math.sin(a) * s, life:1,
+      fade:.01 + Math.random() * .012, color:i % 3 ? r.color : second });
+  }
+}
+function dot(x, y, radius, color, alpha) {
+  cx.globalAlpha = alpha; cx.fillStyle = color;
+  cx.beginPath(); cx.arc(x, y, radius, 0, Math.PI * 2); cx.fill();
+}
+function frame() {
+  // จางภาพเก่าทีละนิดให้เกิดหางแสง
+  cx.globalAlpha = 1;
+  cx.globalCompositeOperation = 'destination-out';
+  cx.fillStyle = 'rgba(0,0,0,.25)';
+  cx.fillRect(0, 0, cv.width, cv.height);
+  cx.globalCompositeOperation = 'source-over';
+  rockets = rockets.filter(r => {
+    r.y -= Math.max(5, (r.y - r.ty) * .06);
+    dot(r.x, r.y, 3, r.color, 1);
+    if (r.y > r.ty + 8) return true;
+    explode(r);
+    return false;
+  });
+  sparks = sparks.filter(p => (p.life -= p.fade) > 0);
+  for (const p of sparks) {
+    p.vx *= .96; p.vy = p.vy * .96 + .07; p.x += p.vx; p.y += p.vy;
+    dot(p.x, p.y, 2.6, p.color, p.life);
+  }
+  if (rockets.length || sparks.length) requestAnimationFrame(frame);
+  else { running = false; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+burst(3);
+setInterval(() => { if (!document.hidden) burst(1); }, 1800);
 
 // สร้างลิงก์ส่วนตัว
 const dlg = document.getElementById('dlg');

@@ -112,9 +112,32 @@
   #qrsave { display:block; margin-top:8px; text-align:center; font-size:.9rem; color:#c4161c; font-weight:600; }
   #qr[hidden], #qr[hidden] + #qrsave { display:none; }
   @media (prefers-reduced-motion: reduce) { dialog[open] { animation:none; } }
+
+  /* ป๊อปอัพต้อนรับ (อยู่ใต้ชั้นพลุ) */
+  #welcome { position:fixed; inset:0; z-index:35; display:flex; padding:20px; overflow:auto; background:rgba(8,12,32,.92); cursor:pointer; transition:opacity .5s; }
+  #welcome.gone { opacity:0; pointer-events:none; }
+  .welcome-card { margin:auto; width:min(380px, 100%); text-align:center; padding:36px 22px 30px; border-radius:32px; background:#c4161c;
+    border:3px solid #ffd54a; box-shadow:0 0 0 8px #c4161c, 0 30px 70px rgba(0,0,0,.55); animation:pop .7s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { opacity:0; transform:scale(.6); } }
+  .welcome-card h1 { font-family:'Chonburi', serif; font-weight:400; font-size:clamp(2.6rem, 13vw, 3.6rem); line-height:1.15; color:#ffd54a; }
+  .welcome-card .thai { font-family:'Charmonman', cursive; font-size:2.5rem; line-height:1.7; color:#fff; margin-top:10px; }
+  .welcome-card .years { font-family:'Chonburi', serif; color:#ffd54a; margin-bottom:8px; }
+  .welcome-card #greet { margin-bottom:8px; overflow-wrap:anywhere; }
+  .welcome-card button { margin-top:12px; padding:12px 34px; font-weight:600; }
+  @media (prefers-reduced-motion: reduce) { .welcome-card { animation:none; } }
 </style>
 </head>
 <body>
+
+<div id="welcome" role="dialog" aria-modal="true" aria-labelledby="hny">
+  <div class="welcome-card">
+    <h1 id="hny" lang="en">Happy<br>New Year</h1>
+    <p class="thai">สวัสดีปีใหม่</p>
+    <p class="years">2027 · ๒๕๗๐</p>
+    <p id="greet"></p>
+    <button id="enter" class="solid">เปิดการ์ดอวยพร</button>
+  </div>
+</div>
 
 <p id="hello">ส่งท้ายปีเก่า ต้อนรับปีใหม่</p>
 
@@ -598,6 +621,20 @@ function countdown() {
 }
 countdown();
 setInterval(countdown, 250);
+
+// ป๊อปอัพต้อนรับ: แตะเพื่อเข้าหน้าปฏิทิน (การแตะนี้เริ่มเพลงด้วย)
+const welcome = $('welcome');
+const behind = document.querySelectorAll('body > main, body > .actions');
+behind.forEach(n => n.inert = true);
+if (to) $('greet').textContent = 'ถึง ' + to + (from ? ' จาก ' + from : '');
+else if (from) $('greet').textContent = 'จาก ' + from;
+welcome.onclick = () => {
+  welcome.classList.add('gone');
+  behind.forEach(n => n.inert = false);
+  burst(6);
+  setTimeout(() => welcome.remove(), 500);
+};
+$('enter').focus({ preventScroll:true });
 
 newWishes();
 render();
